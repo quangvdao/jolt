@@ -343,7 +343,7 @@ fn resolve_opening<Cfg: CommitmentConfig<Field = AkitaField, ExtField = AkitaFie
         Some(catalog) => catalog.clone(),
         None => planned_catalog::<Cfg>(key, contracts, zk)?,
     };
-    let row = catalog.resolve_key(key)?;
+    let row = tracing::info_span!("akita_schedule_lookup").in_scope(|| catalog.resolve_key(key))?;
     let schedule = row.schedule();
     let admitted = AdmittedZkSchedule::new(schedule, contract, Cfg::EXT_DEGREE)?;
     let geometry = ResidualGeometry::new(admitted, AkitaField::MODULUS_BITS)?;

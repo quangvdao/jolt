@@ -17,6 +17,7 @@ use std::{
 
 use jolt_akita::verifier_pool;
 use jolt_witness::{JoltVmWitnessInputs, TraceBackend};
+use serde_json::{json, Value};
 use tracing::{
     field::{Field, Visit},
     span::{Attributes, Id, Record},
@@ -34,7 +35,8 @@ use super::{prepare_verifier, setup, tail, verifier_setup, zk, AkitaZkOpening, O
 #[derive(Default)]
 struct Timings {
     spans: Vec<(&'static str, Option<Instant>)>,
-    ns: BTreeMap<&'static str, u64>,
+    ns: Phases,
+    nested: BTreeMap<String, u64>,
     finished: bool,
 }
 
@@ -43,9 +45,12 @@ struct Measurements(Arc<Mutex<Timings>>, bool);
 
 impl Subscriber for Measurements {
     fn enabled(&self, meta: &Metadata<'_>) -> bool {
-        (meta.is_event()
+        (meta.fields().field("sigma_ns").is_some()
             || meta.name().starts_with("prove_stage")
-            || meta.name().starts_with("akita_stage")
+            || matches!(
+                meta.name(),
+                "akita_stage0" | "akita_stage8" | "akita_catalog_setup" | "akita_schedule_lookup"
+            )
             || meta.name().starts_with("akita_zk_")
             || meta.name().starts_with("trace_onehot")
             || meta.name().starts_with("TraceOneHotColumn")
@@ -65,7 +70,7 @@ impl Subscriber for Measurements {
 
     fn event(&self, event: &Event<'_>) {
         let mut state = self.0.lock().expect("timings lock");
-        event.record(&mut NumericFields(&mut state.ns));
+        event.record(&mut NumericFields(&mut state.nested));
     }
 
     fn enter(&self, id: &Id) {
@@ -81,21 +86,133 @@ impl Subscriber for Measurements {
         let mut state = self.0.lock().expect("timings lock");
         let (name, started) = &mut state.spans[id.into_u64() as usize - 1];
         let (name, time) = (*name, started.take().expect("paired span").elapsed());
-        *state.ns.entry(name).or_default() += time.as_nanos() as u64;
+        // The outer stage remains entered on the caller while Rayon workers emit spans.
+        let ns = time.as_nanos() as u64;
+        if let Some((parent, _)) = state.spans.iter().find(|(_, start)| start.is_some()) {
+            let path = format!("{parent}/{name}");
+            *state.nested.entry(path).or_default() += ns;
+        } else {
+            *state.ns.entry(name).or_default() += ns;
+        }
         if self.1 {
             eprintln!("phase_exit={name} pid={}", process::id());
         }
     }
 }
 
-struct NumericFields<'a>(&'a mut BTreeMap<&'static str, u64>);
+struct NumericFields<'a>(&'a mut BTreeMap<String, u64>);
 
 impl Visit for NumericFields<'_> {
     fn record_debug(&mut self, _: &Field, _: &dyn Debug) {}
 
     fn record_u64(&mut self, field: &Field, value: u64) {
-        if field.name().ends_with("_ns") || field.name() == "sigma_attempts" {
-            let _ = self.0.insert(field.name(), value);
+        let key = field.name();
+        let parent = match key {
+            "sigma_ns" => "akita_zk_tail",
+            "sigma_coins_worker_ns" | "sigma_cdt_worker_ns" | "sigma_exp_worker_ns" => {
+                "akita_zk_tail/sigma/gaussian"
+            }
+            _ if key.starts_with("sigma_") => "akita_zk_tail/sigma",
+            _ if key.ends_with("_ns") => "akita_zk_tail/completion",
+            _ => return,
+        };
+        let _ = self
+            .0
+            .insert(format!("{parent}/{}", key.trim_end_matches("_ns")), value);
+    }
+}
+
+type Phases = BTreeMap<&'static str, u64>;
+
+#[derive(Default)]
+struct Samples(BTreeMap<String, Vec<u64>>);
+
+impl Samples {
+    fn record(&mut self, total: u64, phases: Phases, nested: BTreeMap<String, u64>) {
+        let remainder = total
+            .checked_sub(phases.values().sum())
+            .expect("overlapping phases");
+        for (name, ns) in phases
+            .into_iter()
+            .chain([("unattributed", remainder), ("total", total)])
+            .map(|(name, ns)| (name.to_owned(), ns))
+            .chain(nested)
+        {
+            self.0.entry(name).or_default().push(ns);
+        }
+    }
+
+    fn report(self, label: &str, iterations: usize) -> Value {
+        let mut report = json!({"iterations": iterations, "phases": {}, "nested": {}});
+        println!("{label} iterations={iterations}");
+        for (path, mut values) in self.0 {
+            assert_eq!(values.len(), iterations, "missing sample for {path}");
+            values.sort_unstable();
+            let scale = if path.ends_with("attempts") { 1.0 } else { 1e6 };
+            let min = values[0] as f64 / scale;
+            let median = (values[(iterations - 1) / 2] as f64 + values[iterations / 2] as f64)
+                / (2.0 * scale);
+            let unit = if path.ends_with("attempts") {
+                "count"
+            } else {
+                "ms"
+            };
+            let indent = "  ".repeat(path.matches('/').count());
+            println!("{indent}{path} min_{unit}={min:.3} median_{unit}={median:.3}");
+            let stats = json!({format!("min_{unit}"):min, format!("median_{unit}"):median});
+            if path == "total" {
+                report["total"] = stats;
+            } else {
+                let section = if path.contains('/') {
+                    "nested"
+                } else {
+                    "phases"
+                };
+                report[section][path] = stats;
+            }
+        }
+        report
+    }
+}
+
+fn iterations(key: &str, default: usize) -> usize {
+    env::var(key).map_or(default, |value| {
+        value
+            .parse::<NonZeroUsize>()
+            .expect("positive iteration count")
+            .get()
+    })
+}
+
+// The feature builds are separate binaries. Pass the clear run's stdout to the ZK run.
+fn compare(report: &mut Value) {
+    let Some(path) = env::var_os("JOLT_BENCH_CLEAR_LOG") else {
+        println!("ZK-minus-clear unavailable without JOLT_BENCH_CLEAR_LOG");
+        return;
+    };
+    let log = std::fs::read_to_string(path).expect("read clear benchmark log");
+    let clear = log
+        .lines()
+        .filter_map(|line| line.strip_prefix("BENCH_JSON "))
+        .map(|line| serde_json::from_str::<Value>(line).expect("clear benchmark JSON"))
+        .find(|row| {
+            row["mode"] == "clear"
+                && ["workload", "trace_length", "chunk_bits", "threads"]
+                    .iter()
+                    .all(|key| row[*key] == report[*key])
+        })
+        .expect("matching clear benchmark");
+    for (threads, zk) in report["verify"]
+        .as_object_mut()
+        .expect("verification results")
+    {
+        let baseline = &clear["verify"][threads.as_str()];
+        assert_eq!(zk["iterations"], baseline["iterations"]);
+        for metric in ["min_ms", "median_ms"] {
+            let delta = zk["total"][metric].as_f64().expect("ZK time")
+                - baseline["total"][metric].as_f64().expect("clear time");
+            println!("Verify {threads}T ZK-minus-clear {metric}={delta:+.3}");
+            zk["zk_minus_clear"][metric] = json!(delta);
         }
     }
 }
@@ -143,9 +260,14 @@ fn clear_vs_akita_zk() {
             .spawn()
             .expect("launch benchmark");
         let stderr = child.stderr.take().expect("benchmark stderr pipe");
+        let mut report = None;
         let mut rss = None;
         for line in BufReader::new(stderr).lines() {
             let line = line.expect("read benchmark stderr");
+            if let Some(data) = line.strip_prefix("BENCH_CHILD ") {
+                report = Some(serde_json::from_str::<Value>(data).expect("benchmark JSON"));
+                continue;
+            }
             eprintln!("{line}");
             rss = rss.or_else(|| {
                 if let Some((bytes, _)) = line.trim().split_once("  maximum resident set size") {
@@ -167,7 +289,12 @@ fn clear_vs_akita_zk() {
             );
         }
         assert!(status.success(), "{name}: {status}");
-        assert!(rss.is_some(), "{name}: time did not report peak RSS");
+        let mut report = report.expect("child measurements");
+        report["peak_rss_bytes"] = json!(rss.expect("time did not report peak RSS"));
+        if cfg!(feature = "zk") {
+            compare(&mut report);
+        }
+        println!("BENCH_JSON {report}");
     }
 }
 
@@ -256,22 +383,32 @@ fn measure(name: &str) {
         "sha2_chain" => sha2_chain(),
         _ => panic!("unknown benchmark workload {name}"),
     };
-    let config = config(&run);
-    #[cfg(feature = "zk")]
-    let config = {
-        let mut config = config;
-        if env::var_os("JOLT_ZK_BENCH_K256").is_some() {
-            config.one_hot_config.log_k_chunk = 8;
-        }
-        config
-    };
-    println!("{name} trace_length={}", config.trace_length);
+    let mut config = config(&run);
+    if env::var_os("JOLT_BENCH_K256")
+        .or_else(|| env::var_os("JOLT_ZK_BENCH_K256"))
+        .is_some()
+    {
+        config.one_hot_config.log_k_chunk = 8;
+    }
+    let mode = if cfg!(feature = "zk") { "zk" } else { "clear" };
+    let bits = config.one_hot_config.committed_chunk_bits();
+    let threads = rayon::current_num_threads();
+    let prove_iters = iterations("JOLT_BENCH_PROVE_ITERS", 3);
+    let verify_iters = iterations("JOLT_BENCH_VERIFY_ITERS", 5);
+    println!(
+        "{name} mode={mode} trace_length={} chunk_bits={bits} K={} threads={threads}",
+        config.trace_length,
+        1usize << bits
+    );
+    let timings = Measurements(Arc::default(), memory_phases);
+    tracing::subscriber::set_global_default(timings.clone()).expect("benchmark tracing subscriber");
+    let take = || std::mem::take(&mut *timings.0.lock().expect("timings lock"));
     phase("prover_preprocessing");
     let prep_start = Instant::now();
     #[cfg(not(feature = "zk"))]
     let prep = preprocess(&run, &config);
     #[cfg(feature = "zk")]
-    let prover_setup = setup(&config);
+    let prover_setup = tracing::info_span!("akita_zk_catalog_load").in_scope(|| setup(&config));
     #[cfg(feature = "zk")]
     let prep = zk::preprocess_full(
         &super::clear_schedules(),
@@ -283,6 +420,8 @@ fn measure(name: &str) {
     )
     .expect("Akita ZK prover preprocessing");
     let prep_ms = prep_start.elapsed().as_secs_f64() * 1e3;
+    let setup = take();
+    let setup_ns = json!({"phases":setup.ns,"nested":setup.nested});
     let io = run.trace.device.clone();
     let program = prep.program_arc().expect("prover program");
     phase("witness");
@@ -292,25 +431,41 @@ fn measure(name: &str) {
         JoltVmWitnessInputs::new(&run.program, &program, run.trace),
     );
     let witness_ms = witness_start.elapsed().as_secs_f64() * 1e3;
-    let timings = Measurements(Arc::default(), memory_phases);
-    // Each workload runs in its own process, and Akita emits spans from worker threads.
-    tracing::subscriber::set_global_default(timings.clone()).expect("benchmark tracing subscriber");
+    let prove = || {
+        #[cfg(feature = "zk")]
+        return zk::prove(
+            &witness,
+            &prep,
+            &prover_setup,
+            &config,
+            None,
+            &io,
+            &mut OsRng,
+        )
+        .expect("benchmark Akita ZK prove");
+        #[cfg(not(feature = "zk"))]
+        prove_clear(&witness, &prep, &config, &io)
+    };
+    phase("warmup");
+    drop(prove());
+    let _ = take();
     phase("prove");
-    let prove_start = Instant::now();
-    #[cfg(feature = "zk")]
-    let proof = zk::prove(
-        &witness,
-        &prep,
-        &prover_setup,
-        &config,
-        None,
-        &io,
-        &mut OsRng,
-    )
-    .expect("benchmark Akita ZK prove");
-    #[cfg(not(feature = "zk"))]
-    let proof = prove_clear(&witness, &prep, &config, &io);
-    let prove_ms = prove_start.elapsed().as_secs_f64() * 1e3;
+    let mut samples = Samples::default();
+    let mut timed = || {
+        let start = Instant::now();
+        let proof = prove();
+        let total = start.elapsed().as_nanos() as u64;
+        let sample = take();
+        assert!(!sample.ns.contains_key("akita_zk_shape_setup"));
+        assert!(!sample.ns.contains_key("akita_zk_tail_setup"));
+        samples.record(total, sample.ns, sample.nested);
+        proof
+    };
+    for _ in 1..prove_iters {
+        drop(timed());
+    }
+    let proof = timed();
+    let prove_report = samples.report("Prove", prove_iters);
     timings.0.lock().expect("timings lock").finished = true;
     tracing::callsite::rebuild_interest_cache();
     phase("proof_size");
@@ -336,8 +491,6 @@ fn measure(name: &str) {
     drop(prep.pcs_setup);
     let verifier_prep = prep.verifier;
 
-    #[cfg(feature = "parallel")]
-    println!("{name} rayon_threads={}", rayon::current_num_threads());
     phase("verifier_preprocessing");
     #[cfg(feature = "zk")]
     let (verifier_setup, verifier_preprocess_cold_ms, verifier_preprocess_warm_ms) = {
@@ -373,25 +526,22 @@ fn measure(name: &str) {
         drop(warm);
         (cold, cold_ms, warm_ms)
     };
-    let iterations = env::var("JOLT_BENCH_VERIFY_ITERS").map_or(5, |value| {
-        value
-            .parse::<NonZeroUsize>()
-            .expect("positive verify iteration count")
-            .get()
-    });
-    let pools = [
-        NonZeroUsize::MIN,
-        NonZeroUsize::new(10).expect("10 is positive"),
-        NonZeroUsize::new(16).expect("16 is positive"),
-    ]
-    .map(|threads| verifier_pool(threads).expect("build verifier timing pool"));
+    let mut counts = vec![1, threads];
+    counts.dedup();
+    let pools: Vec<_> = counts
+        .into_iter()
+        .map(|count| {
+            verifier_pool(NonZeroUsize::new(count).expect("positive pool size"))
+                .expect("build verifier timing pool")
+        })
+        .collect();
     let verify = || {
         let verify_start = Instant::now();
         let mut phase_start = verify_start;
         let mut phases = BTreeMap::new();
         let observe = |phase| {
             let now = Instant::now();
-            let _ = phases.insert(phase, now.duration_since(phase_start).as_nanos());
+            let _ = phases.insert(phase, now.duration_since(phase_start).as_nanos() as u64);
             phase_start = now;
         };
         #[cfg(feature = "zk")]
@@ -410,20 +560,25 @@ fn measure(name: &str) {
                 )
             });
             result.expect("benchmark Akita ZK verify");
-            phases.extend(
+            let total = verify_start.elapsed().as_nanos() as u64;
+            let nested = BTreeMap::from(
                 [
-                    ("tail_pad_check", tail.pad_check),
-                    ("tail_masked_prefix", tail.masked_prefix),
-                    ("tail_sigma", tail.sigma_verify),
-                    ("tail_projection", tail.projection),
-                    ("tail_product_sumcheck", tail.product_sumcheck),
-                    ("tail_fused_sumcheck", tail.fused_sumcheck),
-                    ("tail_matrix_scan", tail.matrix_scan),
-                    ("tail_pad_adjoint", tail.pad_adjoint_eval),
-                    ("tail_completion_opening", tail.completion_opening),
+                    ("stages_replay/pad_check", tail.pad_check),
+                    ("masked_prefix_akita/replay", tail.masked_prefix),
+                    ("akita_zk_tail/sigma", tail.sigma_verify),
+                    ("akita_zk_tail/projection", tail.projection),
+                    ("akita_zk_tail/product_sumcheck", tail.product_sumcheck),
+                    ("akita_zk_tail/fused_sumcheck", tail.fused_sumcheck),
+                    ("akita_zk_tail/fused_sumcheck/matrix_scan", tail.matrix_scan),
+                    (
+                        "akita_zk_tail/fused_sumcheck/pad_adjoint",
+                        tail.pad_adjoint_eval,
+                    ),
+                    ("akita_zk_tail/completion_opening", tail.completion_opening),
                 ]
-                .map(|(name, ns)| (name, u128::from(ns))),
+                .map(|(key, ns)| (key.to_owned(), ns)),
             );
+            (total, phases, nested)
         }
         #[cfg(not(feature = "zk"))]
         {
@@ -444,74 +599,45 @@ fn measure(name: &str) {
                 observe,
             )
             .expect("benchmark clear verify");
+            (
+                verify_start.elapsed().as_nanos() as u64,
+                phases,
+                BTreeMap::new(),
+            )
         }
-        (verify_start.elapsed().as_nanos(), phases)
     };
-    let mut results = pools.each_ref().map(|_| BTreeMap::<&str, Vec<u128>>::new());
+    let mut results: Vec<_> = pools.iter().map(|_| Samples::default()).collect();
     phase("verify");
     for pool in &pools {
         let _ = pool.install(verify);
     }
-    for iteration in 0..iterations {
-        let first = iteration % pools.len();
+    for iteration in 0..verify_iters {
         for offset in 0..pools.len() {
-            let index = (first + offset) % pools.len();
-            let (total, phases) = pools[index].install(verify);
-            let samples = &mut results[index];
-            samples.entry("total").or_default().push(total);
-            #[cfg(feature = "zk")]
-            {
-                let prefix_ns = [
-                    "stages_replay",
-                    "verify_claims",
-                    "masked_prefix_akita",
-                    "finish_relation",
-                ]
-                .into_iter()
-                .map(|phase| phases[phase])
-                .sum();
-                samples
-                    .entry("stages_and_masked_prefix")
-                    .or_default()
-                    .push(prefix_ns);
-            }
-            for (phase, duration) in phases {
-                samples.entry(phase).or_default().push(duration);
-            }
+            let index = (iteration + offset) % pools.len();
+            let (total, phases, nested) = pools[index].install(verify);
+            results[index].record(total, phases, nested);
         }
     }
-    for (pool, samples) in pools.iter().zip(results.iter_mut()) {
-        let threads = pool.current_num_threads();
-        for (phase, values) in samples {
-            values.sort_unstable();
-            let min = values[0] as f64 / 1e6;
-            let median =
-                (values[(values.len() - 1) / 2] as f64 + values[values.len() / 2] as f64) / 2e6;
-            println!("{name} Verify {threads}T verify_threads={threads} verify_iterations={iterations} phase={phase} min_ms={min:.3} median_ms={median:.3}");
-        }
+    let mut verify_report = json!({});
+    for (pool, samples) in pools.iter().zip(results) {
+        let count = pool.current_num_threads();
+        verify_report[count.to_string()] =
+            samples.report(&format!("Verify {count}T"), verify_iters);
     }
-    println!("{name} T={} proof_bytes={bytes} prover_preprocess_ms={prep_ms:.3} verifier_preprocess_ms={verifier_preprocess_cold_ms:.3} verifier_preprocess_cold_ms={verifier_preprocess_cold_ms:.3} verifier_preprocess_warm_ms={verifier_preprocess_warm_ms:.3} witness_ms={witness_ms:.3} warm_prove_ms={prove_ms:.3}", config.trace_length);
-    let timings = timings.0.lock().expect("timings lock");
-    assert!(!timings.ns.contains_key("akita_zk_shape_setup"));
-    assert!(!timings.ns.contains_key("akita_zk_tail_setup"));
-    println!(
-        "{name} shape_ms=0.0 tail_setup_ms=0.0 prover_breakdown_ns={:?}",
-        timings.ns
-    );
     #[cfg(feature = "zk")]
-    {
+    let sizes = {
         let (pad, prefix, tail, completion, tape) = tail_sizes;
-        println!("{name} pad_bytes={pad} masked_prefix_bytes={prefix} tail_bytes={tail} completion_opening_bytes={completion} masked_tape_bytes={tape}");
-    }
+        json!({"pad":pad,"masked_prefix":prefix,"tail":tail,"completion_opening":completion,"masked_tape":tape})
+    };
     #[cfg(not(feature = "zk"))]
-    println!(
-        "{name} opening_narg_bytes={} stages_bytes={} claims_bytes={}",
-        proof.narg.len(),
-        postcard::to_stdvec(&proof.stages)
-            .expect("encode clear stages")
-            .len(),
-        postcard::to_stdvec(&proof.claims)
-            .expect("encode clear claims")
-            .len()
-    );
+    let sizes = json!({"opening_narg":proof.narg.len(),"stages":postcard::to_stdvec(&proof.stages).expect("encode clear stages").len(),"claims":postcard::to_stdvec(&proof.claims).expect("encode clear claims").len()});
+    println!("{name} proof_bytes={bytes} sizes_bytes={sizes} prover_preprocess_ms={prep_ms:.3} verifier_preprocess_cold_ms={verifier_preprocess_cold_ms:.3} verifier_preprocess_warm_ms={verifier_preprocess_warm_ms:.3} witness_ms={witness_ms:.3}");
+    println!("  setup_nested_ns={setup_ns}");
+    let report = json!({
+        "mode":mode,"workload":name,"trace_length":config.trace_length,"chunk_bits":bits,"threads":threads,
+        "prove":prove_report,"verify":verify_report,"proof_bytes":bytes,"sizes_bytes":sizes,
+        "prover_preprocess_ms":prep_ms,"setup_nested_ns":setup_ns,"witness_ms":witness_ms,
+        "verifier_preprocess_cold_ms":verifier_preprocess_cold_ms,"verifier_preprocess_warm_ms":verifier_preprocess_warm_ms
+    });
+    eprintln!("BENCH_CHILD {report}");
 }

@@ -135,10 +135,8 @@ impl AkitaZkShape {
                     }
                 }
                 .map_err(backend_error)?;
-                let row = opening
-                    .pcs
-                    .catalog
-                    .resolve_selection(opening.selection)
+                let row = tracing::info_span!("akita_schedule_lookup")
+                    .in_scope(|| opening.pcs.catalog.resolve_selection(opening.selection))
                     .map_err(backend_error)?;
                 backend
                     .commit(
@@ -219,7 +217,8 @@ impl AkitaZkShape {
             with_opening!(&self.opening, |opening| {
                 let backend = &opening.pcs.prover()?.backend;
                 let source = backend.import_source(columns)?;
-                let row = opening.pcs.catalog.resolve_selection(opening.selection)?;
+                let row = tracing::info_span!("akita_schedule_lookup")
+                    .in_scope(|| opening.pcs.catalog.resolve_selection(opening.selection))?;
                 backend.commit(
                     &opening.pcs.catalog,
                     &source,

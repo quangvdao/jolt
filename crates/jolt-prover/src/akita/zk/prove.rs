@@ -209,6 +209,7 @@ fn prove_once<R: CryptoRng + RngCore + Send>(
         )?
         .nonces()
     };
+    let replay_span = tracing::info_span!("akita_zk_replay_and_claims").entered();
     let mut stage_replay = AkitaVerifierTranscript::init(
         &JOLT_SESSION,
         &context.statement(),
@@ -245,12 +246,14 @@ fn prove_once<R: CryptoRng + RngCore + Send>(
     hints.extend(program_hints.into_iter().flatten().cloned());
     hints.push(committed.fused_inc.hint);
     hints.push(committed.hint);
+    drop(replay_span);
     let prefix = tracing::info_span!("akita_zk_masked_prefix")
         .in_scope(|| shape.prove_masked(groups.clone(), hints, &mut pads, &mut transcript))
         .map_err(VerifierError::from)?;
     shape
         .release_post_commit_residency()
         .map_err(VerifierError::from)?;
+    let relation_span = tracing::info_span!("akita_zk_finish_relation").entered();
     let suffix = schedule.auxiliary_values(&residual, pads.pads())?;
     let mut auxiliary = MaskedMessages::default();
     let _prefix_slots = pads
@@ -278,6 +281,7 @@ fn prove_once<R: CryptoRng + RngCore + Send>(
     )?;
     check_replay(&transcript, replay)?;
     messages.values.extend(auxiliary.values);
+    drop(relation_span);
     let tail = tracing::info_span!("akita_zk_tail")
         .in_scope(|| shape.prove_tail(prefix, &relation, pads, &mut transcript, rng));
     drop(tail_lease);

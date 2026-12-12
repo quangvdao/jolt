@@ -214,11 +214,9 @@ impl TraceOneHotCommitment for WitnessScheme {
             .map_err(commit_failed)
     }
 
-    fn release_post_commit_residency(setup: &Setup) -> Result<(), OpeningsError> {
-        setup
-            .shape
-            .release_post_commit_residency()
-            .map_err(commit_failed)
+    fn release_post_commit_residency(_: &Setup) -> Result<(), OpeningsError> {
+        // The masked prefix reuses the witness NTT slots. prove_once trims them after it.
+        Ok(())
     }
 }
 

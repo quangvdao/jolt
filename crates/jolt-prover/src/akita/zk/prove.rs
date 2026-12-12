@@ -246,11 +246,10 @@ fn prove_once<R: CryptoRng + RngCore + Send>(
     hints.push(committed.fused_inc.hint);
     hints.push(committed.hint);
     let prefix = tracing::info_span!("akita_zk_masked_prefix")
-        .in_scope(|| shape.prove_masked(groups.clone(), hints, &mut pads, &mut transcript))
-        .map_err(VerifierError::from)?;
-    shape
-        .release_post_commit_residency()
-        .map_err(VerifierError::from)?;
+        .in_scope(|| shape.prove_masked(groups.clone(), hints, &mut pads, &mut transcript));
+    let cleanup = shape.release_post_commit_residency();
+    let prefix = prefix.map_err(VerifierError::from)?;
+    cleanup.map_err(VerifierError::from)?;
     let suffix = schedule.auxiliary_values(&residual, pads.pads())?;
     let mut auxiliary = MaskedMessages::default();
     let _prefix_slots = pads

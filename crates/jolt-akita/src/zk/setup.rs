@@ -214,9 +214,17 @@ impl AkitaZkShape {
             return Ok(Arc::clone(tail));
         }
         let tail = tracing::info_span!("akita_zk_tail_setup")
-            .in_scope(|| with_backend_pool(|| self.plan_tail(layout)))
+            .in_scope(|| {
+                with_backend_pool(|| {
+                    let (tail, _) = self.plan_tail(layout)?;
+                    // Parallel prefix preparation can race to build the same matrix.
+                    // Finish it before publishing the shared tail.
+                    akita_zk_prover::prepare_prover(&tail);
+                    Ok::<_, AkitaError>(tail)
+                })
+            })
             .map_err(backend_error)?;
-        let tail = Arc::new(tail.0);
+        let tail = Arc::new(tail);
         self.verifier.install_tail(layout, Arc::clone(&tail));
         tails.push((layout.clone(), Arc::clone(&tail)));
         Ok(tail)

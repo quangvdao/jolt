@@ -136,3 +136,14 @@ target/ci/gen_zk_schedules target/akita-zk-shapes.json 32 crates/jolt-akita/sche
 Run the offline generator outside the Cargo lock. To generate a separate
 bundle, copy the Clear `.aks` files into the output directory first and point
 `JOLT_AKITA_SCHEDULE_DIR` at the completed bundle.
+
+Regenerate `zk-matrix-report.json` from the repository root with
+`cargo run --locked --release -p jolt-akita --features zk --example zk_matrix_report -- --json > crates/jolt-akita/schedules/zk-matrix-report.json`.
+The example recovers pad counts by matching the packaged tail digest, which
+binds their dimensions independently of operand order, and checks both group
+totals against Akita's witness layout. Matrix sizes describe logical views
+of the shared setup stream. Each compression level uses the widest chain's
+prefix across all three chains. Application counts cover forward prover maps
+for one successful attempt, including commitment and Sigma maps, with extra
+applications per retry shown separately. They exclude adjoints and the
+ordinary clear PCS beyond the completion root.

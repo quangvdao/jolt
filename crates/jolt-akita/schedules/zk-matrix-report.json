@@ -1,0 +1,878 @@
+[
+  {
+    "compression_entries_by_level": {
+      "xi_fm": [
+        262144,
+        4096
+      ],
+      "xi_p": [
+        98304,
+        4096
+      ],
+      "xi_res": [
+        131072,
+        4096
+      ]
+    },
+    "cut_level": 3,
+    "d_res": 256,
+    "first_msg_slices": 8,
+    "group_0": {
+      "active": 1309952,
+      "components": {
+        "pad": 293888,
+        "r_res": 33024,
+        "t_hat_res": 196608,
+        "w_k_padded": 786432
+      },
+      "padded_log_size": 21,
+      "root_blocks": 64
+    },
+    "group_1": {
+      "active": 1552256,
+      "components": {
+        "bin_a": 1040384,
+        "bin_theta": 8064,
+        "xi_fm": 266240,
+        "xi_p": 102400,
+        "xi_res": 135168
+      },
+      "padded_log_size": 21,
+      "root_blocks": 16
+    },
+    "k": 16,
+    "log_t": 20,
+    "matrices": [
+      {
+        "additional_per_retry": 6,
+        "applications_per_proof": 12,
+        "bytes": 8388608,
+        "cols": 512,
+        "field_bytes": 16,
+        "mib": 8.0,
+        "name": "A_res",
+        "ring_dimension": 256,
+        "role": "residual inner",
+        "rows": 4,
+        "shared_across": "residual blocks"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 14696448,
+        "cols": 897,
+        "field_bytes": 16,
+        "mib": 14.015625,
+        "name": "[B_res|B'_res]",
+        "ring_dimension": 256,
+        "role": "residual outer",
+        "rows": 4,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 14106624,
+        "cols": 1148,
+        "field_bytes": 16,
+        "mib": 13.453125,
+        "name": "A_p",
+        "ring_dimension": 256,
+        "role": "pad commitment",
+        "rows": 3,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 430080,
+        "cols": 105,
+        "field_bytes": 16,
+        "mib": 0.41015625,
+        "name": "L",
+        "ring_dimension": 256,
+        "role": "masking row",
+        "rows": 1,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 8,
+        "applications_per_proof": 8,
+        "bytes": 4161536,
+        "cols": 1016,
+        "field_bytes": 16,
+        "mib": 3.96875,
+        "name": "A_fm",
+        "ring_dimension": 128,
+        "role": "first message",
+        "rows": 2,
+        "shared_across": "first-message slices"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 2097152,
+        "cols": 4096,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "K1_res",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_res",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 1572864,
+        "cols": 3072,
+        "field_bytes": 16,
+        "mib": 1.5,
+        "name": "K1_p",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_p",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 4194304,
+        "cols": 8192,
+        "field_bytes": 16,
+        "mib": 4.0,
+        "name": "K1_fm",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_fm",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 80,
+        "bytes": 2097152,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "A_0",
+        "ring_dimension": 512,
+        "role": "completion root",
+        "rows": 1,
+        "shared_across": "response and auxiliary blocks"
+      }
+    ],
+    "pad_parameters": {
+      "blinding_cols": 105,
+      "g_mask_cols": 8,
+      "image_len": 768,
+      "modulus_profile": "Q128Offset6A23801F",
+      "num_operand_pads": 102,
+      "num_pads": 1850,
+      "operand_pad_cols": 816,
+      "pad_ring_cols": 219,
+      "rank_p": 3,
+      "ring_dim": 256,
+      "total_cols": 1148
+    },
+    "rej1_alpha": 32,
+    "required_stream_len": 1175552,
+    "response_digits": 7,
+    "trace_length": 1048576
+  },
+  {
+    "compression_entries_by_level": {
+      "xi_fm": [
+        262144,
+        4096
+      ],
+      "xi_p": [
+        98304,
+        4096
+      ],
+      "xi_res": [
+        131072,
+        4096
+      ]
+    },
+    "cut_level": 3,
+    "d_res": 256,
+    "first_msg_slices": 8,
+    "group_0": {
+      "active": 1804288,
+      "components": {
+        "pad": 296704,
+        "r_res": 33024,
+        "t_hat_res": 163840,
+        "w_k_padded": 1310720
+      },
+      "padded_log_size": 21,
+      "root_blocks": 64
+    },
+    "group_1": {
+      "active": 1421184,
+      "components": {
+        "bin_a": 909312,
+        "bin_theta": 8064,
+        "xi_fm": 266240,
+        "xi_p": 102400,
+        "xi_res": 135168
+      },
+      "padded_log_size": 21,
+      "root_blocks": 16
+    },
+    "k": 16,
+    "log_t": 22,
+    "matrices": [
+      {
+        "additional_per_retry": 5,
+        "applications_per_proof": 10,
+        "bytes": 16777216,
+        "cols": 1024,
+        "field_bytes": 16,
+        "mib": 16.0,
+        "name": "A_res",
+        "ring_dimension": 256,
+        "role": "residual inner",
+        "rows": 4,
+        "shared_across": "residual blocks"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 12599296,
+        "cols": 769,
+        "field_bytes": 16,
+        "mib": 12.015625,
+        "name": "[B_res|B'_res]",
+        "ring_dimension": 256,
+        "role": "residual outer",
+        "rows": 4,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 14241792,
+        "cols": 1159,
+        "field_bytes": 16,
+        "mib": 13.58203125,
+        "name": "A_p",
+        "ring_dimension": 256,
+        "role": "pad commitment",
+        "rows": 3,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 430080,
+        "cols": 105,
+        "field_bytes": 16,
+        "mib": 0.41015625,
+        "name": "L",
+        "ring_dimension": 256,
+        "role": "masking row",
+        "rows": 1,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 8,
+        "applications_per_proof": 8,
+        "bytes": 3637248,
+        "cols": 888,
+        "field_bytes": 16,
+        "mib": 3.46875,
+        "name": "A_fm",
+        "ring_dimension": 128,
+        "role": "first message",
+        "rows": 2,
+        "shared_across": "first-message slices"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 2097152,
+        "cols": 4096,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "K1_res",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_res",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 1572864,
+        "cols": 3072,
+        "field_bytes": 16,
+        "mib": 1.5,
+        "name": "K1_p",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_p",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 4194304,
+        "cols": 8192,
+        "field_bytes": 16,
+        "mib": 4.0,
+        "name": "K1_fm",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_fm",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 80,
+        "bytes": 2097152,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "A_0",
+        "ring_dimension": 512,
+        "role": "completion root",
+        "rows": 1,
+        "shared_across": "response and auxiliary blocks"
+      }
+    ],
+    "pad_parameters": {
+      "blinding_cols": 105,
+      "g_mask_cols": 8,
+      "image_len": 768,
+      "modulus_profile": "Q128Offset6A23801F",
+      "num_operand_pads": 102,
+      "num_pads": 1939,
+      "operand_pad_cols": 816,
+      "pad_ring_cols": 230,
+      "rank_p": 3,
+      "ring_dim": 256,
+      "total_cols": 1159
+    },
+    "rej1_alpha": 32,
+    "required_stream_len": 1186816,
+    "response_digits": 7,
+    "trace_length": 4194304
+  },
+  {
+    "compression_entries_by_level": {
+      "xi_fm": [
+        262144,
+        4096
+      ],
+      "xi_p": [
+        98304,
+        4096
+      ],
+      "xi_res": [
+        131072,
+        4096
+      ]
+    },
+    "cut_level": 3,
+    "d_res": 256,
+    "first_msg_slices": 8,
+    "group_0": {
+      "active": 1806592,
+      "components": {
+        "pad": 299008,
+        "r_res": 33024,
+        "t_hat_res": 163840,
+        "w_k_padded": 1310720
+      },
+      "padded_log_size": 21,
+      "root_blocks": 64
+    },
+    "group_1": {
+      "active": 1421184,
+      "components": {
+        "bin_a": 909312,
+        "bin_theta": 8064,
+        "xi_fm": 266240,
+        "xi_p": 102400,
+        "xi_res": 135168
+      },
+      "padded_log_size": 21,
+      "root_blocks": 16
+    },
+    "k": 16,
+    "log_t": 24,
+    "matrices": [
+      {
+        "additional_per_retry": 5,
+        "applications_per_proof": 10,
+        "bytes": 16777216,
+        "cols": 1024,
+        "field_bytes": 16,
+        "mib": 16.0,
+        "name": "A_res",
+        "ring_dimension": 256,
+        "role": "residual inner",
+        "rows": 4,
+        "shared_across": "residual blocks"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 12599296,
+        "cols": 769,
+        "field_bytes": 16,
+        "mib": 12.015625,
+        "name": "[B_res|B'_res]",
+        "ring_dimension": 256,
+        "role": "residual outer",
+        "rows": 4,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 14352384,
+        "cols": 1168,
+        "field_bytes": 16,
+        "mib": 13.6875,
+        "name": "A_p",
+        "ring_dimension": 256,
+        "role": "pad commitment",
+        "rows": 3,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 430080,
+        "cols": 105,
+        "field_bytes": 16,
+        "mib": 0.41015625,
+        "name": "L",
+        "ring_dimension": 256,
+        "role": "masking row",
+        "rows": 1,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 8,
+        "applications_per_proof": 8,
+        "bytes": 3637248,
+        "cols": 888,
+        "field_bytes": 16,
+        "mib": 3.46875,
+        "name": "A_fm",
+        "ring_dimension": 128,
+        "role": "first message",
+        "rows": 2,
+        "shared_across": "first-message slices"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 2097152,
+        "cols": 4096,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "K1_res",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_res",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 1572864,
+        "cols": 3072,
+        "field_bytes": 16,
+        "mib": 1.5,
+        "name": "K1_p",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_p",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 4194304,
+        "cols": 8192,
+        "field_bytes": 16,
+        "mib": 4.0,
+        "name": "K1_fm",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_fm",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 80,
+        "bytes": 2097152,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "A_0",
+        "ring_dimension": 512,
+        "role": "completion root",
+        "rows": 1,
+        "shared_across": "response and auxiliary blocks"
+      }
+    ],
+    "pad_parameters": {
+      "blinding_cols": 105,
+      "g_mask_cols": 8,
+      "image_len": 768,
+      "modulus_profile": "Q128Offset6A23801F",
+      "num_operand_pads": 102,
+      "num_pads": 2007,
+      "operand_pad_cols": 816,
+      "pad_ring_cols": 239,
+      "rank_p": 3,
+      "ring_dim": 256,
+      "total_cols": 1168
+    },
+    "rej1_alpha": 32,
+    "required_stream_len": 1196032,
+    "response_digits": 7,
+    "trace_length": 16777216
+  },
+  {
+    "compression_entries_by_level": {
+      "xi_fm": [
+        262144,
+        4096
+      ],
+      "xi_p": [
+        98304,
+        4096
+      ],
+      "xi_res": [
+        131072,
+        4096
+      ]
+    },
+    "cut_level": 3,
+    "d_res": 256,
+    "first_msg_slices": 8,
+    "group_0": {
+      "active": 2219264,
+      "components": {
+        "pad": 220160,
+        "r_res": 33024,
+        "t_hat_res": 393216,
+        "w_k_padded": 1572864
+      },
+      "padded_log_size": 22,
+      "root_blocks": 64
+    },
+    "group_1": {
+      "active": 2338688,
+      "components": {
+        "bin_a": 1826816,
+        "bin_theta": 8064,
+        "xi_fm": 266240,
+        "xi_p": 102400,
+        "xi_res": 135168
+      },
+      "padded_log_size": 22,
+      "root_blocks": 16
+    },
+    "k": 256,
+    "log_t": 24,
+    "matrices": [
+      {
+        "additional_per_retry": 12,
+        "applications_per_proof": 24,
+        "bytes": 8388608,
+        "cols": 512,
+        "field_bytes": 16,
+        "mib": 8.0,
+        "name": "A_res",
+        "ring_dimension": 256,
+        "role": "residual inner",
+        "rows": 4,
+        "shared_across": "residual blocks"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 27279360,
+        "cols": 1665,
+        "field_bytes": 16,
+        "mib": 26.015625,
+        "name": "[B_res|B'_res]",
+        "ring_dimension": 256,
+        "role": "residual outer",
+        "rows": 4,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 10567680,
+        "cols": 860,
+        "field_bytes": 16,
+        "mib": 10.078125,
+        "name": "A_p",
+        "ring_dimension": 256,
+        "role": "pad commitment",
+        "rows": 3,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 2,
+        "bytes": 430080,
+        "cols": 105,
+        "field_bytes": 16,
+        "mib": 0.41015625,
+        "name": "L",
+        "ring_dimension": 256,
+        "role": "masking row",
+        "rows": 1,
+        "shared_across": "none"
+      },
+      {
+        "additional_per_retry": 8,
+        "applications_per_proof": 8,
+        "bytes": 7307264,
+        "cols": 1784,
+        "field_bytes": 16,
+        "mib": 6.96875,
+        "name": "A_fm",
+        "ring_dimension": 128,
+        "role": "first message",
+        "rows": 2,
+        "shared_across": "first-message slices"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 2097152,
+        "cols": 4096,
+        "field_bytes": 16,
+        "mib": 2.0,
+        "name": "K1_res",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_res",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 1572864,
+        "cols": 3072,
+        "field_bytes": 16,
+        "mib": 1.5,
+        "name": "K1_p",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_p",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 4194304,
+        "cols": 8192,
+        "field_bytes": 16,
+        "mib": 4.0,
+        "name": "K1_fm",
+        "ring_dimension": 32,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 1,
+        "applications_per_proof": 1,
+        "bytes": 65536,
+        "cols": 256,
+        "field_bytes": 16,
+        "mib": 0.0625,
+        "name": "K2_fm",
+        "ring_dimension": 16,
+        "role": "binary compression",
+        "rows": 1,
+        "shared_across": "common prefix across chains"
+      },
+      {
+        "additional_per_retry": 0,
+        "applications_per_proof": 80,
+        "bytes": 4194304,
+        "cols": 512,
+        "field_bytes": 16,
+        "mib": 4.0,
+        "name": "A_0",
+        "ring_dimension": 512,
+        "role": "completion root",
+        "rows": 1,
+        "shared_across": "response and auxiliary blocks"
+      }
+    ],
+    "pad_parameters": {
+      "blinding_cols": 105,
+      "g_mask_cols": 8,
+      "image_len": 768,
+      "modulus_profile": "Q128Offset6A23801F",
+      "num_operand_pads": 64,
+      "num_pads": 1940,
+      "operand_pad_cols": 512,
+      "pad_ring_cols": 235,
+      "rank_p": 3,
+      "ring_dim": 256,
+      "total_cols": 860
+    },
+    "rej1_alpha": 32,
+    "required_stream_len": 1704960,
+    "response_digits": 7,
+    "trace_length": 16777216
+  }
+]
